@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>body{margin:0}</style>
+<title>Grade 11 grammar doors</title>
+<meta name="claude:search" content="A classroom quiz game with 40 Grade 11 questions on sentence variety, commas with direct quotes, capitalization, colons and semicolons. Fly a little space robot through the airlock with the right answer, earn points and streak bonuses, and climb the top scores. Plays with touch, a joystick or arrow keys.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap">
+<style>
+/* layout: full-screen canvas stage, HUD on top, overlay panels for menu and feedback */
+:root{--ink:#070b1f;--panel:rgba(14,22,54,.94);--cream:#eef4ff;--gold:#ffd84d;--teal:#5ff2ff;--good:#7be08a;--bad:#ff7a7a;--f:'Fredoka','Trebuchet MS',sans-serif;color-scheme:dark}
+html,body{height:100%}
+body{background:var(--ink);color:var(--cream);font-family:var(--f);overflow:hidden}
+#app{position:relative;height:100%;touch-action:none;user-select:none;-webkit-user-select:none}
+[hidden]{display:none!important}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#hud{position:absolute;top:8px;left:12px;right:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start;justify-content:space-between;pointer-events:none}
+#score b{color:var(--gold)}
+input{width:100%;box-sizing:border-box;margin-top:8px;padding:10px;font:500 18px var(--f);text-align:center;color:var(--cream);background:#0a1030;border:2px solid #4b6bd6;border-radius:12px;user-select:text;-webkit-user-select:text}
+table{width:100%;border-collapse:collapse;font-size:17px;font-variant-numeric:tabular-nums}td{padding:3px 6px;border-bottom:1px solid #2b3a7a;text-align:left}td:last-child{text-align:right;color:var(--gold)}
+#stars{font-size:42px;color:var(--gold);letter-spacing:8px}
+#ctx{font-size:clamp(16px,2.3vw,24px);color:var(--teal);white-space:pre-line;line-height:1.3}#list{font-size:14px;text-align:left;line-height:1.3}#list div{margin-top:4px}
+#qbox{max-height:58vh;overflow:auto;pointer-events:auto}
+#hearts{font-size:28px;color:#ff4f6d;letter-spacing:4px;text-shadow:0 2px 0 #000}
+#score{font-size:20px;text-shadow:0 2px 0 #000}
+#qbox{order:3;width:100%;max-width:860px;margin:0 auto;background:var(--panel);border:2px solid #4b6bd6;border-radius:14px;padding:6px 16px 10px;text-align:center}
+#qnum{color:var(--gold);font-size:14px;letter-spacing:.12em}
+#qtext{font-size:clamp(17px,2.6vw,28px);line-height:1.25;font-weight:600}
+#joy{position:absolute;left:max(18px,env(safe-area-inset-left));bottom:18px;width:110px;height:110px;border-radius:50%;background:rgba(0,0,0,.4);border:3px solid rgba(255,244,224,.35)}
+#knob{position:absolute;left:32px;top:32px;width:40px;height:40px;border-radius:50%;background:var(--gold)}
+.ov{position:absolute;inset:0;display:flex;background:rgba(4,6,20,.72);overflow:auto;padding:16px}
+.card{margin:auto;width:100%;max-width:520px;background:var(--panel);border:3px solid #5ff2ff;border-radius:18px;padding:20px;text-align:center}
+h1{margin:0;font-size:40px;color:var(--gold);line-height:1.1}
+h2{margin:0 0 8px;font-size:30px}
+p{font-size:18px;margin:8px 0;line-height:1.35}
+button{display:block;width:100%;margin-top:10px;padding:11px;font:700 20px var(--f);color:var(--ink);background:var(--gold);border:0;border-radius:12px;cursor:pointer}
+button.alt{background:var(--teal)}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+</style>
+<div id="app">
+<canvas id="c" aria-label="Game: three answer doors"></canvas>
+<div id="hud" hidden><div id="hearts"></div><div id="score"></div><div id="qbox"><div id="qnum"></div><div id="qtext" aria-live="polite"></div><div id="ctx"></div><div id="list"></div></div></div>
+<div id="joy" hidden><div id="knob"></div></div>
+<div class="ov" id="menu"><div class="card">
+<h1>Grammar doors</h1>
+<p>Grade 11 · Term 1</p>
+<p>Fly through the airlock with the right answer. Tap a door, drag the joystick, or use the arrow keys.</p>
+<p>100 points per correct answer. Answer several in a row for a streak bonus of up to 100 more.</p>
+<input id="name" maxlength="16" placeholder="Your name or team" aria-label="Your name or team">
+<button data-t="0">1. Sentence variety: length</button>
+<button data-t="1">2. Commas with direct quotes</button>
+<button data-t="2">3. Capitalization: proper nouns</button>
+<button data-t="3">4. Colons and semicolons</button>
+<button class="alt" data-t="4">All 40 questions (5 hearts)</button>
+<div id="board"></div>
+</div></div>
+<div class="ov" id="msg" hidden><div class="card"><h2 id="mh"></h2><div id="stars" hidden></div><p id="mp"></p><div id="mboard"></div><button id="mb">Next</button><button id="mm" class="alt">Main menu</button></div></div>
+</div>
+<script>
+// from the slides: question, sentence, four choices, index of the answer. {..} marks underlining
+const ALL=[["Identify the type of the following sentence.", "What a thrilling match that was!", ["imperative", "interrogative", "exclamatory", "compound"], 2], ["Identify the type of the following sentence.", "Noor wanted to join the club, but she had no free time.", ["simple", "compound", "complex", "compound-complex"], 1], ["Identify the type of the following sentence.", "Although Sara was nervous about the interview, she prepared well, and she arrived early.", ["compound-complex", "complex", "compound", "simple"], 0], ["Which choice turns this sentence into a direct question?", "The teacher wondered whether we had finished the report.", ["The teacher wondered, had we finished the report?", "Whether we had finished the report?", "Had we finished the report?", "The teacher asked whether we had finished the report."], 2], ["Which choice makes this sentence longer by adding a phrase as a sentence opener?", "Omar opened the door and walked in.", ["Omar opened the door and walked in after taking a deep breath.", "Omar, taking a deep breath opened the door and walked in.", "Taking a deep breath Omar opened the door and walked in.", "After taking a deep breath, Omar opened the door and walked in."], 3], ["Which choice links the two sentences correctly by adding Although at the start?", "The test was difficult. Most students passed.", ["Although the test was difficult, most students passed.", "Although the test was difficult most students passed.", "The test was difficult, although most students passed.", "Although the test was difficult, but most students passed."], 0], ["Which sentence opener turns the following sentence into a complex sentence?", "I will call you tonight.", ["After dinner, I will call you tonight.", "Since I finished my homework early, I will call you tonight.", "I will call you tonight, but I might be late.", "I will call you tonight and send a message."], 1], ["Look at the underlined parts of this sentence. Which change fixes the commas?", "Although he was tired from the {match} he stayed to help {clean up,} because he felt responsible.", ["Make no change.", "Add a comma after match only.", "Add a comma after match and remove the comma after up.", "Remove the comma after up only."], 2], ["Which choice combines these choppy sentences into one compound-complex sentence?", "The rain stopped. We went outside. The grass was still wet.", ["The rain stopped, we went outside, and the grass was still wet.", "After the rain stopped, we went outside to see the wet grass.", "The rain stopped, and we went outside.", "When the rain stopped, we went outside, but the grass was still wet."], 3], ["Which version is correctly punctuated, and what type of sentence is it?", "Original: Since the café was full we decided to eat at home, and we cooked pasta, because we were hungry.", ["Since the café was full, we decided to eat at home, and we cooked pasta because we were hungry. (compound-complex)", "Since the café was full we decided to eat at home, and we cooked pasta because we were hungry. (complex)", "Since the café was full, we decided to eat at home and we cooked pasta, because we were hungry. (compound)", "No change is needed. (compound-complex)"], 0], ["Which sentence is punctuated correctly?", "", ["“I am ready” said Huda.", "“I am ready,” said Huda.", "“I am ready”, said Huda.", "“I am ready.” said Huda."], 1], ["Which sentence is punctuated correctly?", "", ["“Where is my bag?,” asked Zain.", "“Where is my bag,” asked Zain.", "“Where is my bag?” asked Zain.", "“Where is my bag” asked Zain."], 2], ["Which sentence is punctuated correctly?", "The speaker tag comes between two complete sentences.", ["“The exam was easy,” said Lina, “I finished early.”", "“The exam was easy” said Lina, “I finished early.”", "“The exam was easy,” said Lina “I finished early.”", "“The exam was easy,” said Lina. “I finished early.”"], 3], ["Which choice punctuates the sentence correctly?", "“Let’s start the experiment” Mr. Hamdan said.", ["“Let’s start the experiment,” Mr. Hamdan said.", "“Let’s start the experiment” Mr. Hamdan, said.", "“Let’s start, the experiment” Mr. Hamdan said.", "“Let’s start the experiment”, Mr. Hamdan said."], 0], ["Which choice punctuates the sentence correctly?", "“I think” said Fahad “that we should leave early.”", ["“I think,” said Fahad “that we should leave early.”", "“I think” said Fahad, “that we should leave early.”", "“I think,” said Fahad, “that we should leave early.”", "“I think,” said Fahad. “That we should leave early.”"], 2], ["Which choice punctuates the sentence correctly?", "“The museum opens at nine,” said the guide, “We should arrive early.”", ["“The museum opens at nine,” said the guide, “we should arrive early.”", "“The museum opens at nine,” said the guide. “We should arrive early.”", "“The museum opens at nine.” said the guide, “We should arrive early.”", "“The museum opens at nine,” said the guide “We should arrive early.”"], 1], ["Which choice punctuates the sentence correctly?", "“I forgot my passport” Hadi groaned “and the flight leaves in two hours!”", ["“I forgot my passport” Hadi groaned, “and the flight leaves in two hours!”", "“I forgot my passport,” Hadi groaned “and the flight leaves in two hours!”", "“I forgot my passport,” Hadi groaned, “and the flight leaves in two hours!”", "“I forgot my passport,” Hadi groaned. “And the flight leaves in two hours!”"], 2], ["Which choice punctuates the sentence correctly?", "“Don’t forget your permission slip” he reminded her “Bring it tomorrow.”", ["“Don’t forget your permission slip,” he reminded her, “Bring it tomorrow.”", "“Don’t forget your permission slip,” he reminded her. “Bring it tomorrow.”", "“Don’t forget your permission slip.” He reminded her, “Bring it tomorrow.”", "“Don’t forget your permission slip” he reminded her. “Bring it tomorrow.”"], 1], ["Which choice places the speaker tag in the middle of the quotation with correct punctuation?", "Speaker tag: Reem replied\n“I’d love to come but I have practice.”", ["“I’d love to come,” Reem replied, “but I have practice.”", "“I’d love to come” Reem replied, “but I have practice.”", "“I’d love to come,” Reem replied “but I have practice.”", "“I’d love to come, Reem replied, but I have practice.”"], 0], ["In which sentence is the underlined part punctuated correctly?", "", ["“The bridge is {closed”,} said the officer.", "“Are you coming {tonight?,”} asked Mona.", "“It’s late,” said {Sami.} “We should go home.”", "“I’m tired,” {said Omar} “so I’m leaving.”"], 2], ["Which sentence is capitalized correctly?", "", ["I asked my Mother for help.", "I asked mother for help.", "I asked Mother for help.", "I asked My mother for help."], 2], ["Which sentence is capitalized correctly?", "", ["Geese fly South for the Winter.", "My favorite subjects are Biology and french.", "She was born in the middle east.", "My favorite subjects are biology and French."], 3], ["Which choice capitalizes the sentence correctly?", "The book is titled journey to the center of the earth.", ["We read Journey To The Center Of The Earth in class.", "We read Journey to the Center of the Earth in class.", "We read journey to the center of the earth in class.", "We read Journey to the center of the earth in class."], 1], ["Which sentence is capitalized correctly?", "", ["Last August, my Father, who teaches chemistry, took us to the Alhambra in the south of Spain.", "Last August, my father, who teaches Chemistry, took us to the Alhambra in the South of Spain.", "last August, my father, who teaches chemistry, took us to the alhambra in the south of Spain.", "Last August, my father, who teaches chemistry, took us to the Alhambra in the south of Spain."], 3], ["Which choice capitalizes the sentence correctly?", "my grandfather bought a toyota car in japan.", ["My Grandfather bought a Toyota car in Japan.", "My grandfather bought a Toyota Car in Japan.", "My grandfather bought a Toyota car in Japan.", "my grandfather bought a Toyota car in Japan."], 2], ["Which choice capitalizes the sentence correctly?", "the egyptian and saudi teams played in cairo in march.", ["The Egyptian and Saudi teams played in Cairo in March.", "The Egyptian and Saudi teams played in Cairo in march.", "The egyptian and Saudi teams played in Cairo in March.", "The Egyptian and Saudi Teams played in Cairo in March."], 0], ["Which choice capitalizes the sentence correctly?", "Scientists at the world wildlife fund study how pollution affects the earth.", ["Scientists at the world wildlife fund study how pollution affects the Earth.", "Scientists at the World Wildlife Fund study how pollution affects the earth.", "Scientists at the World wildlife fund study how pollution affects the Earth.", "Scientists at the World Wildlife Fund study how pollution affects the Earth."], 3], ["Which choice capitalizes the sentence correctly?", "My Grandmother told us that the christians, muslims, and jews in her old town in the middle east lived peacefully.", ["My Grandmother told us that the Christians, Muslims, and Jews in her old town in the Middle East lived peacefully.", "My grandmother told us that the Christians, Muslims, and Jews in her old town in the middle east lived peacefully.", "My grandmother told us that the Christians, Muslims, and Jews in her old town in the Middle East lived peacefully.", "My grandmother told us that the christians, Muslims, and Jews in her old town in the Middle East lived peacefully."], 2], ["Which words need capital letters in the sentence?", "On friday, my cousin ahmed flew to london.", ["friday, cousin, london", "friday, ahmed, london", "ahmed, london only", "cousin, ahmed"], 1], ["Which of the underlined words need to be changed?", "In {Summer}, my {uncle} travels to the {north} of Italy, and he sends us a postcard every {sunday}.", ["Summer and sunday", "Summer and uncle", "uncle and north", "Summer, north and sunday"], 0], ["Which sentence is punctuated correctly?", "", ["The rain stopped; we left.", "The rain stopped; and we left.", "The rain; stopped we left.", "The rain stopped we; left."], 0], ["Which sentence is punctuated correctly?", "Original: I knew exactly what I wanted for my birthday a new camera. The shop had two options however, both were too expensive.", ["I knew exactly what I wanted for my birthday; a new camera. The shop had two options; however, both were too expensive.", "I knew exactly what I wanted for my birthday: a new camera. The shop had two options, however, both were too expensive.", "I knew exactly what I wanted for my birthday: a new camera. The shop had two options; however, both were too expensive.", "I knew exactly what I wanted for my birthday, a new camera. The shop had two options: however, both were too expensive."], 2], ["Which choice adds the missing punctuation?", "The shop closes at six I must hurry.", ["The shop closes; at six I must hurry.", "The shop closes at six I must; hurry.", "The shop closes at six, I must hurry.", "The shop closes at six; I must hurry."], 3], ["Which choice adds the missing punctuation?", "Pack these items for camp a tent, a torch, and a sleeping bag.", ["Pack these items for camp; a tent, a torch, and a sleeping bag.", "Pack these items for camp, a tent, a torch, and a sleeping bag.", "Pack these items for camp: a tent, a torch, and a sleeping bag.", "Pack these items: for camp a tent, a torch, and a sleeping bag."], 2], ["Which choice adds the missing punctuation?", "Our science fair has three categories physics, chemistry, and biology the winners will be announced on Friday.", ["Our science fair has three categories; physics, chemistry, and biology: the winners will be announced on Friday.", "Our science fair has three categories, physics, chemistry, and biology; the winners will be announced on Friday.", "Our science fair has three categories: physics, chemistry, and biology: the winners will be announced on Friday.", "Our science fair has three categories: physics, chemistry, and biology; the winners will be announced on Friday."], 3], ["Which choice joins the sentences correctly?", "Use however.\nThe movie was long it was worth watching.", ["The movie was long, however, it was worth watching.", "The movie was long; however, it was worth watching.", "The movie was long however; it was worth watching.", "The movie was long: however, it was worth watching."], 1], ["Which choice joins the sentences correctly?", "Use a colon.\nI couldn’t sleep. The storm was too loud.", ["I couldn’t sleep: the storm was too loud.", "I couldn’t: sleep the storm was too loud.", "I couldn’t sleep; however: the storm was too loud.", "I couldn’t sleep the storm: was too loud."], 0], ["Which mark fits the blank?", "I love three sports ___ football, tennis, and swimming.", ["a semicolon", "a comma", "a colon", "a period"], 2], ["What does the colon do in the sentence?", "The road was closed: we had to turn back.", ["It introduces a list.", "It names a word just mentioned.", "It introduces an explanation.", "It joins two sentences with however."], 2], ["In which sentence is the underlined part punctuated correctly?", "", ["We visited three {cities;} Dubai, Doha, and Muscat.", "She was {tired;} however, she kept working.", "He had one {dream;} to become a pilot.", "The shop was {closed,} we went home."], 1]];
+const $=id=>document.getElementById(id),cv=$('c'),g=cv.getContext('2d');
+let W,H,floor,doors=[],p={x:0,y:0},qs=[],qi=0,hearts=3,max=3,fits=true,score=0,right=0,streak=0,best=0,pop=null,topic=0,opts=[],state='menu',target=null,joy={x:0,y:0},keys={},flash=null,t=0;
+const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+function layout(){
+ const d=Math.min(devicePixelRatio||1,2);W=cv.clientWidth;H=cv.clientHeight;cv.width=W*d;cv.height=H*d;g.setTransform(d,0,0,d,0,0);
+ floor=H*.72;const top=Math.max($('hud').hidden?0:$('hud').offsetHeight+22,H*.2);
+ const dw=Math.min(W*.225,290),dh=Math.min(floor-top,dw*1.9),gap=(W-4*dw)/5;
+ doors=[0,1,2,3].map(i=>({x:gap+i*(dw+gap),y:floor-dh,w:dw,h:dh}));
+}
+const home=()=>{p.x=W/2;p.y=floor+(H-floor)*.6;target=null};
+const plain=s=>s.replace(/[{}]/g,''),rich=s=>s.replace(/\{/g,'<u>').replace(/\}/g,'</u>');
+function start(n){topic=n;qs=n<4?ALL.slice(n*10,n*10+10):ALL;max=hearts=n<4?3:5;qi=0;score=right=streak=best=0;pop=null;$('mboard').innerHTML='';$('stars').hidden=true;$('menu').hidden=true;$('msg').hidden=true;$('hud').hidden=$('joy').hidden=false;ask()}
+function ask(){const q=qs[qi];opts=q[2];$('qnum').textContent='QUESTION '+(qi+1)+' / '+qs.length;$('qtext').textContent=q[0];$('ctx').innerHTML=rich(q[1]);$('list').innerHTML='';hud();layout();
+ // on small screens long choices are listed above and the doors show only letters
+ fits=doors.every((d,i)=>fit(d,opts[i]).s>=13);
+ if(!fits){$('list').innerHTML=opts.map((o,i)=>'<div><b>'+'ABCD'[i]+'.</b> '+rich(o)+'</div>').join('');layout()}
+ home();state='play';flash=null}
+function hud(){$('hearts').textContent='♥'.repeat(hearts)+'♡'.repeat(max-hearts);$('score').innerHTML='Score: <b>'+score+'</b>'+(streak>1?' · Streak x'+streak:'')}
+let scores=[];try{scores=JSON.parse(localStorage.getItem('gd11-top'))||[]}catch(e){}
+const LABEL=['Length','Commas','Capitals','Colons','All 40'];
+function board(el,me){el.textContent='';if(!scores.length)return;const h=document.createElement('p');h.textContent='Top scores on this device';const tb=document.createElement('table');scores.forEach((r,i)=>{const tr=tb.insertRow();if(r===me)tr.style.fontWeight=700;[(i+1)+'. '+r.n,LABEL[r.t],r.s].forEach(v=>tr.insertCell().textContent=v)});el.append(h,tb)}
+function finish(){state='end';const me={n:$('name').value.trim()||'Player',s:score,t:topic};scores.push(me);scores.sort((a,b)=>b.s-a.s);scores=scores.slice(0,5);try{localStorage.setItem('gd11-top',JSON.stringify(scores))}catch(e){}
+ const f=right/qs.length,n=f>=.9?3:f>=.7?2:f>=.4?1:0;$('stars').hidden=false;$('stars').textContent='★'.repeat(n)+'☆'.repeat(3-n);
+ $('mh').textContent=hearts?'Mission complete!':'Out of hearts';$('mh').style.color='var(--gold)';$('mp').textContent=me.n+': '+score+' points · '+right+' of '+qs.length+' correct · best streak '+best;$('mb').textContent='Play again';board($('mboard'),me)}
+let ac;function beep(ok){try{ac=ac||new AudioContext();(ok?[523,659,784]:[220,165]).forEach((f,i)=>{const o=ac.createOscillator(),v=ac.createGain();o.frequency.value=f;o.connect(v);v.connect(ac.destination);const s=ac.currentTime+i*.12;v.gain.setValueAtTime(.12,s);v.gain.exponentialRampToValueAtTime(.001,s+.2);o.start(s);o.stop(s+.2)})}catch(e){}}
+function enter(i){const q=qs[qi],ok=i===q[3];state='wait';flash={i,ok};let pts=0;
+ if(ok){right++;streak++;best=Math.max(best,streak);pts=100+Math.min(100,(streak-1)*25);score+=pts}else{hearts--;streak=0}
+ pop={text:ok?'+'+pts:'-1 heart',ok,at:t};hud();beep(ok);
+ setTimeout(()=>{$('msg').hidden=false;$('mh').textContent=ok?'Correct! +'+pts:'Not quite';$('mh').style.color=ok?'var(--good)':'var(--bad)';
+ $('mp').textContent=ok?'':'Answer: '+'ABCD'[q[3]]+'. '+plain(q[2][q[3]]);
+ $('mb').textContent=!hearts||qi===qs.length-1?'See my score':'Next question';state='msg';$('mb').focus()},900)}
+$('mb').onclick=()=>{
+ if(state==='end')return start(topic);
+ if(hearts&&++qi<qs.length){$('msg').hidden=true;return ask()}
+ finish()};
+$('mm').onclick=()=>{state='menu';$('msg').hidden=true;$('hud').hidden=$('joy').hidden=true;$('menu').hidden=false;board($('board'));opts=[];layout();home()};
+document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>start(+b.dataset.t));
+addEventListener('keydown',e=>{if(e.target.tagName!=='INPUT'&&e.key.startsWith('Arrow')){keys[e.key]=1;target=null;e.preventDefault()}});
+addEventListener('keyup',e=>delete keys[e.key]);
+cv.addEventListener('pointerdown',e=>{if(state!=='play')return;const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+ const d=doors.find(d=>x>d.x&&x<d.x+d.w&&y>d.y&&y<floor);target=d?{x:d.x+d.w/2,y:floor}:{x,y:Math.max(y,floor)}});
+const J=$('joy'),K=$('knob');let jid=null;
+function jm(e){if(e.pointerId!==jid)return;const r=J.getBoundingClientRect();let x=e.clientX-r.left-55,y=e.clientY-r.top-55,l=Math.hypot(x,y),m=Math.min(l,40);if(l){x*=m/l;y*=m/l}joy={x:x/40,y:y/40};K.style.transform=`translate(${x}px,${y}px)`;target=null}
+function ju(e){if(e.pointerId!==jid)return;jid=null;joy={x:0,y:0};K.style.transform=''}
+J.onpointerdown=e=>{jid=e.pointerId;J.setPointerCapture(jid);jm(e)};J.onpointermove=jm;J.onpointerup=J.onpointercancel=ju;
+function box(x,y,w,h,r,c){g.fillStyle=c;g.beginPath();g.roundRect(x,y,w,h,r);g.fill()}
+const stars=Array.from({length:90},()=>[Math.random(),Math.random(),Math.random()*1.6+.6]);
+function wall(){
+ const sky=g.createLinearGradient(0,0,0,floor);sky.addColorStop(0,'#060a20');sky.addColorStop(1,'#2a1a5e');g.fillStyle=sky;g.fillRect(0,0,W,floor);
+ stars.forEach(([x,y,r],i)=>{g.globalAlpha=.5+.5*Math.sin(t*2+i);g.fillStyle='#fff';g.beginPath();g.arc(x*W,y*floor,r,0,7);g.fill()});g.globalAlpha=1;
+ const px=W*.86,py=floor*.3,pr=Math.min(W,H)*.09;g.fillStyle='#ff8fb1';g.beginPath();g.arc(px,py,pr,0,7);g.fill();g.strokeStyle='#ffd84d';g.lineWidth=5;g.beginPath();g.ellipse(px,py,pr*1.7,pr*.45,-.3,0,7);g.stroke();
+ g.fillStyle='#141c48';g.fillRect(0,floor,W,H-floor);g.strokeStyle='#3fd9ff';g.lineWidth=2;g.globalAlpha=.45;
+ for(let i=-12;i<=12;i++){g.beginPath();g.moveTo(W/2+i*W/14,floor);g.lineTo(W/2+i*W/7,H);g.stroke()}
+ for(let k=0;k<7;k++){const u=(k+(t*.5)%1)/7,y=floor+(H-floor)*u*u;g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke()}
+ g.globalAlpha=1;g.fillStyle='#5ff2ff';g.fillRect(0,floor-3,W,4);
+}
+function wrap(s,w){const out=[''];for(const word of s.split(' ')){const l=out[out.length-1],n=l?l+' '+word:word;if(g.measureText(plain(n)).width>w&&l)out.push(word);else out[out.length-1]=n}return out}
+function fit(d,o){let s=Math.min(26,d.w/8),l,m;const room=d.h-58;
+ for(;;){g.font=`700 ${s}px "Fredoka",sans-serif`;l=wrap(o,d.w-18);m=Math.max(...l.map(x=>g.measureText(plain(x)).width));if((l.length*s*1.2<=room&&m<=d.w-16)||s<=8)return{s,l};s--}}
+function door(d,i){
+ const f=flash&&flash.i===i;g.shadowColor=f?(flash.ok?'#7be08a':'#ff5a5a'):'#5ff2ff';g.shadowBlur=f?36:18;box(d.x-6,d.y-6,d.w+12,d.h+6,Math.min(40,d.w*.22),g.shadowColor);g.shadowBlur=0;box(d.x,d.y,d.w,d.h,Math.min(34,d.w*.19),'#18245c');
+ g.textAlign='center';g.textBaseline='middle';box(d.x+d.w/2-15,d.y+12,30,30,15,'#ffd84d');g.fillStyle='#0b1030';g.font='700 18px "Fredoka",sans-serif';g.fillText('ABCD'[i],d.x+d.w/2,d.y+28);
+ if(!opts[i]||!fits)return;const{s,l}=fit(d,opts[i]);g.font=`700 ${s}px "Fredoka",sans-serif`;g.textAlign='left';g.fillStyle='#eef4ff';let under=false;
+ l.forEach((line,k)=>{const y=d.y+52+s*1.2*(k+.5);let x=d.x+(d.w-g.measureText(plain(line)).width)/2;
+  for(const part of line.split(/([{}])/)){if(part==='{')under=true;else if(part==='}')under=false;else if(part){const w=g.measureText(part).width;g.fillText(part,x,y);if(under)g.fillRect(x,y+s*.55,w,2);x+=w}}})
+}
+// original mascot: the little robot, now in a space suit with a jetpack
+function hero(moving){
+ const s=Math.max(.6,Math.min(1.4,H/600))*(p.y<floor+10?.85:1),b=Math.sin(t*(moving?10:3))*4-8;
+ g.save();g.translate(p.x,p.y);g.scale(s,s);
+ g.fillStyle='rgba(0,0,0,.4)';g.beginPath();g.ellipse(0,0,32,8,0,0,7);g.fill();g.translate(0,b);
+ for(const x of[-13,13]){const f=(moving?26:12)+Math.random()*7;g.fillStyle='#ff9d3c';g.beginPath();g.moveTo(x-7,-16);g.lineTo(x,-16+f);g.lineTo(x+7,-16);g.fill()}
+ box(-30,-60,60,46,18,'#f4f7ff');box(-23,-56,18,40,7,'#ff6b6b');box(5,-56,18,40,7,'#ff6b6b');
+ box(-42,-54,12,26,6,'#f4f7ff');box(30,-54,12,26,6,'#f4f7ff');
+ box(-22,-96,44,38,16,'#8f7bf0');box(-4,-112,8,18,3,'#8f7bf0');box(-7,-120,14,14,7,'#ffd84d');
+ g.fillStyle='rgba(150,235,255,.25)';g.strokeStyle='#bdf6ff';g.lineWidth=3;g.beginPath();g.arc(0,-80,34,0,7);g.fill();g.stroke();
+ g.strokeStyle='#fff';g.beginPath();g.arc(0,-80,25,3.6,4.5);g.stroke();
+ g.restore()
+}
+let last=0;
+function loop(n){
+ const dt=Math.min((n-last)/1000,.05);last=n;t+=dt;let moving=false;
+ if(state==='play'){
+  let x=joy.x+(keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0),y=joy.y+(keys.ArrowDown?1:0)-(keys.ArrowUp?1:0);
+  const v=Math.max(260,W*.4)*dt;
+  if(target){const dx=target.x-p.x,dy=target.y-p.y,l=Math.hypot(dx,dy);if(l<=v){p.x=target.x;p.y=target.y;target=null}else{p.x+=dx/l*v;p.y+=dy/l*v}moving=true}
+  else if(x||y){const l=Math.max(1,Math.hypot(x,y));p.x+=x/l*v;p.y+=y/l*v;moving=true}
+  p.x=Math.max(30,Math.min(W-30,p.x));p.y=Math.max(floor,Math.min(H-8,p.y));
+  if(p.y<=floor+2){const i=doors.findIndex(d=>p.x>d.x+d.w*.15&&p.x<d.x+d.w*.85);if(i>=0)enter(i)}
+ }
+ wall();doors.forEach(door);hero(moving);
+ if(pop&&t-pop.at<1.2){const a=t-pop.at;g.globalAlpha=Math.max(0,1-a/1.2);g.font='700 40px "Fredoka",sans-serif';g.textAlign='center';g.fillStyle=pop.ok?'#ffd84d':'#ff7a7a';g.fillText(pop.text,p.x,p.y-130-a*60);g.globalAlpha=1}requestAnimationFrame(loop)
+}
+addEventListener('resize',()=>{layout();if(state==='play')home()});
+board($('board'));layout();home();requestAnimationFrame(loop);
+</script>
+</html>
